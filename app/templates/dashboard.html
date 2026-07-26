@@ -430,10 +430,8 @@ function renderNodeChips() {
                     : n.sip_status === "unreachable" ? "var(--status-critical)"
                     : "var(--status-warning)";
     const statusLabel = !n.has_sip ? "" : n.sip_status === "unreachable" ? " (unreachable)" : "";
-    const elementState = sipLastState[`${n.name}|emergency-ElementState`];
     chip.innerHTML = `<span class="conn-dot" style="background:${dotColor};margin-right:0"></span>
-                       <span class="role-tag">${escapeHtml(n.role)}</span> ${escapeHtml(n.name)}${statusLabel}
-                       ${stateChipHtml(elementState)}`;
+                       <span class="role-tag">${escapeHtml(n.role)}</span> ${escapeHtml(n.name)}${statusLabel}`;
     nodesEl.appendChild(chip);
   }
   statNodes.textContent = `${live}/${lastNodeList.filter(n => n.has_sip).length}`;
