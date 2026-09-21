@@ -380,16 +380,22 @@ class PersistentSipSubscriber:
                 self._options_warned = False
                 return
             min_expires = _header(lines, "Min-Expires")
+            resp_package = None
             if "200" in first_line:
                 resp_call_id = _header(lines, "Call-ID").split(":", 1)[-1].strip()
                 for package, call_id in self._call_ids.items():
                     if call_id == resp_call_id:
+                        resp_package = package
                         self._initial_confirmed[package] = True
                         break
+            # Both per-node subscriptions get a 200 OK; without the package the
+            # response lines are indistinguishable.
             self._add(
                 "sip_subscribe",
-                f"response: {first_line}" + (f" ({min_expires})" if min_expires else ""),
-                {"status": first_line, "from": f"{addr[0]}:{addr[1]}"},
+                f"response: {first_line}"
+                + (f" [{resp_package}]" if resp_package else "")
+                + (f" ({min_expires})" if min_expires else ""),
+                {"status": first_line, "from": f"{addr[0]}:{addr[1]}", "package": resp_package},
             )
             return
 

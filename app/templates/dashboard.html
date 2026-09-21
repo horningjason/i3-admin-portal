@@ -488,8 +488,14 @@ function deriveResponseSummary(event) {
 }
 
 function deriveLogStateSummary(event) {
-  const state = extractLogState(event.detail || {});
-  return `${event.source} is now ${state || "?"}`;
+  const detail = event.detail || {};
+  const state = extractLogState(detail);
+  const reason = extractLogReason(detail);
+  // Without the event type, an ElementState and a ServiceState transition on
+  // the same node render as identical "is now Normal" lines.
+  const what = shortLogEventType(detail.logEventType);
+  const who = what ? `${event.source} ${what}` : event.source;
+  return `${who} is now ${state || "?"}` + (reason ? ` (${reason})` : "");
 }
 
 function deriveNotifySummary(event) {
@@ -499,10 +505,15 @@ function deriveNotifySummary(event) {
 }
 
 function deriveSubscribeSummary(event) {
-  const action = (event.detail && event.detail.action) || "";
-  if (action === "unsubscribe") return `${event.source} subscription ended`;
-  if (action === "refresh") return `${event.source} subscription refreshed`;
-  if (action === "subscribe") return `portal now watching ${event.source}`;
+  const detail = event.detail || {};
+  const action = detail.action || "";
+  // Each node carries one emergency-ElementState and one emergency-ServiceState
+  // subscription — without the package they are indistinguishable log lines.
+  const pkg = shortPackage(detail.package);
+  const who = pkg ? `${event.source} ${pkg}` : event.source;
+  if (action === "unsubscribe") return `${who} subscription ended`;
+  if (action === "refresh") return `${who} subscription refreshed`;
+  if (action === "subscribe") return `portal now watching ${who}`;
   return event.summary;
 }
 
@@ -521,6 +532,20 @@ function computeSummary(event) {
 
 function shortPackage(pkg) {
   return String(pkg || "").replace(/^emergency-/, "");
+}
+
+function shortLogEventType(logEventType) {
+  return String(logEventType || "").replace(/ChangeLogEvent$/, "");
+}
+
+function extractLogReason(detail) {
+  if (detail.logEventType === "ServiceStateChangeLogEvent") {
+    return detail.reason || null;
+  }
+  if (detail.logEventType === "ElementStateChangeLogEvent") {
+    return (detail.notificationContents && detail.notificationContents.reason) || null;
+  }
+  return detail.reason || (detail.notificationContents && detail.notificationContents.reason) || null;
 }
 
 function extractLogState(detail) {
