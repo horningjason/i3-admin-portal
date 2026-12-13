@@ -4,3 +4,12 @@ __pycache__/
 nodes.json
 .venv/
 venv/
+
+# --- Secrets, certs and large data (hardening) ---
+.env.*
+*.gpkg
+*.cache.json
+*.pem
+*.key
+*.crt
+!.env.example
