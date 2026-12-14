@@ -27,15 +27,42 @@ toggle chips to filter by event kind and by source node.
 ## Run
 
 ```powershell
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+uv venv
+uv pip sync requirements.txt
+
+# Activate it once per shell
+.venv\Scripts\Activate.ps1      # Windows PowerShell
+source .venv/Scripts/activate   # Windows Git Bash
+source .venv/bin/activate       # macOS / Linux
+
 copy .env.example .env
 copy nodes.json.example nodes.json    # then edit to your actual nodes
 uvicorn app.main:app --reload --port 9100
 ```
 
 Open `http://localhost:9100`.
+
+**Prerequisites:** [uv](https://docs.astral.sh/uv/). It installs Python 3.14,
+the version in `.python-version` and in the `Dockerfile`'s base image; local
+and container builds deliberately use the same version. `uv pip` installs
+into whichever venv is active (`VIRTUAL_ENV`) in preference to the `.venv` in
+the current directory, so deactivate a sibling service's venv first, or pass
+`--python .venv`.
+
+**Updating dependencies.** `requirements.in` lists the packages the portal
+uses directly, and is the file to edit. `requirements.txt` is generated from it
+and pins every package, indirect ones included, for Windows and Linux alike;
+do not edit it by hand. After changing `requirements.in`:
+
+```bash
+uv pip compile requirements.in --universal --python-version 3.14 -o requirements.txt
+uv pip sync requirements.txt
+```
+
+Commit both files. The `Dockerfile` installs from `requirements.txt`, so the
+image gets exactly the versions tested locally. To take newer versions of
+indirect dependencies without changing `requirements.in`, add `--upgrade` to
+the compile.
 
 ## Configure nodes (`nodes.json`)
 
