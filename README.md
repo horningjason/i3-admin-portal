@@ -64,6 +64,41 @@ image gets exactly the versions tested locally. To take newer versions of
 indirect dependencies without changing `requirements.in`, add `--upgrade` to
 the compile.
 
+## Run on Windows, next to services on another machine
+
+The lab layout since 2026-12-18: every service runs in Docker on the Mac (i3-deploy), and
+the portals (this one and i3-demo-portal) run on the Windows development machine. Three
+things differ from running it beside the services:
+
+- **`nodes.json` comes from the Mac.** `uv run i3 dns` (and `i3 up`) in i3-deploy writes
+  `~/i3/run/admin-portal/nodes.json`, with each FE as the Mac's address and its
+  *published* SIP port. Container names (`child-lvf:5060`) only resolve inside Docker.
+- **Listen on the LAN**, not just localhost (`--host 0.0.0.0`): every FE posts LogEvents
+  and discrepancy reports to `I3_LOGGING_URI` (i3-deploy's `i3.env`), which is
+  `http://<this machine's address>:9100`.
+- **Fixed SIP ports and two firewall rules.** NOTIFYs arrive unsolicited, so set
+  `PORTAL_SIP_BASE_PORT` (one UDP port per SIP node from there, in file order) and allow
+  that range and TCP 9100 in from the Mac.
+
+🪟 WINDOWS — PowerShell (as Administrator, once)
+```powershell
+New-NetFirewallRule -DisplayName "i3 admin portal (LogEvents, DRs)" -Direction Inbound -Protocol TCP -LocalPort 9100 -RemoteAddress 192.168.1.70 -Profile Any -Action Allow
+New-NetFirewallRule -DisplayName "i3 admin portal (SIP NOTIFY)" -Direction Inbound -Protocol UDP -LocalPort 5960-5979 -RemoteAddress 192.168.1.70 -Profile Any -Action Allow
+```
+
+🪟 WINDOWS — PowerShell
+```powershell
+cd D:\geosos\software\projects\i3-admin-portal
+uv venv
+uv pip sync --python .venv requirements.txt
+scp jasonhorning@192.168.1.70:i3/run/admin-portal/nodes.json nodes.json
+$env:PORTAL_NODES_FILE = "nodes.json"
+$env:PORTAL_SIP_BASE_PORT = "5960"
+.venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 9100
+```
+
+Copy `nodes.json` again and restart the portal whenever `i3 dns` reports it changed.
+
 ## Configure nodes (`nodes.json`)
 
 One entry per FE instance you want watched:
@@ -82,6 +117,7 @@ One entry per FE instance you want watched:
   showing the raw elementId with an unknown role.
 
 `PORTAL_NODES_FILE` (default `nodes.json`) picks the config file path.
+`PORTAL_SIP_BASE_PORT` (optional) fixes the subscribers' local UDP ports, see above.
 Missing/invalid file → no SIP watching, but the LogEvents receiver still
 works and attributes by raw `elementId`/`agencyId`.
 
