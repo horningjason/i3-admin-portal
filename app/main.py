@@ -45,10 +45,20 @@ async def lifespan(app: FastAPI):
     if not nodes:
         log.warning("No nodes configured (%s) — LogEvents still accepted, no SIP watching", nodes_file)
 
+    # PORTAL_SIP_BASE_PORT: give each subscriber a FIXED local UDP port (base, base+1, ...
+    # in nodes.json order) instead of an ephemeral one. NOTIFYs arrive unsolicited at the
+    # Contact port, so a host firewall (Windows Defender, when the portal runs outside
+    # Docker on another machine than the FEs) needs a known port range to allow them.
+    # Unset = ephemeral, as before (fine in Docker, where nothing filters i3-net).
+    base_raw = os.environ.get("PORTAL_SIP_BASE_PORT", "").strip()
+    base_port = int(base_raw) if base_raw else 0
+    sip_index = 0
     for node in nodes:
         if not node.has_sip:
             continue
-        sub = PersistentSipSubscriber(node=node, store=store)
+        local_port = base_port + sip_index if base_port else 0
+        sip_index += 1
+        sub = PersistentSipSubscriber(node=node, store=store, local_port=local_port)
         await sub.start()
         subscribers[node.name] = sub
         log.info("SIP subscriber watching %s (%s) at %s:%s", node.name, node.role, node.sip_host, node.sip_port)
