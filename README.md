@@ -80,10 +80,13 @@ things differ from running it beside the services:
   `PORTAL_SIP_BASE_PORT` (one UDP port per SIP node from there, in file order) and allow
   that range and TCP 9100 in from the Mac.
 
+Replace `<MAC_IP>` and `<MAC_USER>` below with the Mac's LAN address and login name.
+
 🪟 WINDOWS — PowerShell (as Administrator, once)
 ```powershell
-New-NetFirewallRule -DisplayName "i3 admin portal (LogEvents, DRs)" -Direction Inbound -Protocol TCP -LocalPort 9100 -RemoteAddress 192.168.1.70 -Profile Any -Action Allow
-New-NetFirewallRule -DisplayName "i3 admin portal (SIP NOTIFY)" -Direction Inbound -Protocol UDP -LocalPort 5960-5979 -RemoteAddress 192.168.1.70 -Profile Any -Action Allow
+$MacIp = "<MAC_IP>"
+New-NetFirewallRule -DisplayName "i3 admin portal (LogEvents, DRs)" -Direction Inbound -Protocol TCP -LocalPort 9100 -RemoteAddress $MacIp -Profile Any -Action Allow
+New-NetFirewallRule -DisplayName "i3 admin portal (SIP NOTIFY)" -Direction Inbound -Protocol UDP -LocalPort 5960-5979 -RemoteAddress $MacIp -Profile Any -Action Allow
 ```
 
 🪟 WINDOWS — PowerShell
@@ -91,7 +94,9 @@ New-NetFirewallRule -DisplayName "i3 admin portal (SIP NOTIFY)" -Direction Inbou
 cd D:\geosos\software\projects\i3-admin-portal
 uv venv
 uv pip sync --python .venv requirements.txt
-scp jasonhorning@192.168.1.70:i3/run/admin-portal/nodes.json nodes.json
+$MacIp = "<MAC_IP>"
+$MacUser = "<MAC_USER>"
+scp "${MacUser}@${MacIp}:i3/run/admin-portal/nodes.json" nodes.json
 $env:PORTAL_NODES_FILE = "nodes.json"
 $env:PORTAL_SIP_BASE_PORT = "5960"
 .venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 9100
