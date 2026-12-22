@@ -26,17 +26,17 @@ toggle chips to filter by event kind and by source node.
 
 ## Run
 
-```powershell
+```bash
 uv venv
 uv pip sync requirements.txt
 
 # Activate it once per shell
+source .venv/bin/activate       # macOS / Linux
 .venv\Scripts\Activate.ps1      # Windows PowerShell
 source .venv/Scripts/activate   # Windows Git Bash
-source .venv/bin/activate       # macOS / Linux
 
-copy .env.example .env
-copy nodes.json.example nodes.json    # then edit to your actual nodes
+cp .env.example .env
+cp nodes.json.example nodes.json    # then edit to your actual nodes
 uvicorn app.main:app --reload --port 9100
 ```
 
@@ -51,7 +51,7 @@ the current directory, so deactivate a sibling service's venv first, or pass
 
 **Updating dependencies.** `requirements.in` lists the packages the portal
 uses directly, and is the file to edit. `requirements.txt` is generated from it
-and pins every package, indirect ones included, for Windows and Linux alike;
+and pins every package, indirect ones included, for macOS, Linux and Windows alike;
 do not edit it by hand. After changing `requirements.in`:
 
 ```bash
