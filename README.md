@@ -64,45 +64,37 @@ image gets exactly the versions tested locally. To take newer versions of
 indirect dependencies without changing `requirements.in`, add `--upgrade` to
 the compile.
 
-## Run on Windows, next to services on another machine
+## Run next to services in Docker (i3-deploy)
 
-The lab layout since 2026-12-18: every service runs in Docker on the Mac (i3-deploy), and
-the portals (this one and i3-demo-portal) run on the Windows development machine. Three
-things differ from running it beside the services:
+The lab layout since 2026-12-22: every service runs in Docker on the Mac (i3-deploy), and
+the portals (this one and i3-demo-portal) run natively on the same Mac. Three things
+differ from the plain run above:
 
-- **`nodes.json` comes from the Mac.** `uv run i3 dns` (and `i3 up`) in i3-deploy writes
-  `~/i3/run/admin-portal/nodes.json`, with each FE as the Mac's address and its
+- **`nodes.json` comes from i3-deploy.** `uv run i3 dns` (and `i3 up`) writes
+  `~/i3/run/admin-portal/nodes.json`, with each FE as the Mac's LAN address and its
   *published* SIP port. Container names (`child-lvf:5060`) only resolve inside Docker.
-- **Listen on the LAN**, not just localhost (`--host 0.0.0.0`): every FE posts LogEvents
-  and discrepancy reports to `I3_LOGGING_URI` (i3-deploy's `i3.env`), which is
-  `http://<this machine's address>:9100`.
-- **Fixed SIP ports and two firewall rules.** NOTIFYs arrive unsolicited, so set
-  `PORTAL_SIP_BASE_PORT` (one UDP port per SIP node from there, in file order) and allow
-  that range and TCP 9100 in from the Mac.
+  Point `PORTAL_NODES_FILE` at that file; there is nothing to copy.
+- **Listen on the LAN address**, not just localhost (`--host 0.0.0.0`): every FE posts
+  LogEvents and discrepancy reports to `I3_LOGGING_URI` (i3-deploy's `i3.env`), which is
+  `http://<the Mac's LAN address>:9100`. A container's `localhost` is the container.
+- **Fixed SIP ports.** NOTIFYs arrive unsolicited, so set `PORTAL_SIP_BASE_PORT` (one UDP
+  port per SIP node from there, in file order).
 
-Replace `<MAC_IP>` and `<MAC_USER>` below with the Mac's LAN address and login name.
-
-🪟 WINDOWS — PowerShell (as Administrator, once)
-```powershell
-$MacIp = "<MAC_IP>"
-New-NetFirewallRule -DisplayName "i3 admin portal (LogEvents, DRs)" -Direction Inbound -Protocol TCP -LocalPort 9100 -RemoteAddress $MacIp -Profile Any -Action Allow
-New-NetFirewallRule -DisplayName "i3 admin portal (SIP NOTIFY)" -Direction Inbound -Protocol UDP -LocalPort 5960-5979 -RemoteAddress $MacIp -Profile Any -Action Allow
-```
-
-🪟 WINDOWS — PowerShell
-```powershell
-cd D:\geosos\software\projects\i3-admin-portal
+🍎 MAC — zsh
+```zsh
+cd ~/dev/i3-admin-portal
 uv venv
 uv pip sync --python .venv requirements.txt
-$MacIp = "<MAC_IP>"
-$MacUser = "<MAC_USER>"
-scp "${MacUser}@${MacIp}:i3/run/admin-portal/nodes.json" nodes.json
-$env:PORTAL_NODES_FILE = "nodes.json"
-$env:PORTAL_SIP_BASE_PORT = "5960"
-.venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 9100
+PORTAL_NODES_FILE=~/i3/run/admin-portal/nodes.json PORTAL_SIP_BASE_PORT=5960 .venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 9100
 ```
 
-Copy `nodes.json` again and restart the portal whenever `i3 dns` reports it changed.
+The first time, macOS asks whether Python may accept incoming network connections: click
+**Allow**, or no LogEvent or NOTIFY arrives. Restart the portal whenever `i3 dns` reports
+that `nodes.json` changed.
+
+**On a different machine than the services**, copy `nodes.json` to it after each change,
+set `I3_LOGGING_URI` to that machine's address, and allow TCP 9100 and the SIP port range
+(UDP 5960-5979 for a base port of 5960) in from the services' host in its firewall.
 
 ## Configure nodes (`nodes.json`)
 
